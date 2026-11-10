@@ -2,10 +2,10 @@
 
 # devio 🚇
 
-**Интерактивные роадмапы для входа в IT**
+**Interactive roadmaps for getting into IT**
 
-Каждое направление – ветка метро: станции в правильном порядке,
-прогресс на карте, стрик не даёт сойти с маршрута.
+Every direction is a metro line: stations in the right order,
+progress on the map, and a streak that keeps you on track.
 
 <br>
 
@@ -21,158 +21,160 @@
 
 <br>
 
-> **🚧 Идёт редизайн.** Метро остаётся – меняется настроение.
-> Экраны переезжают на новый стиль по одному, поэтому часть страниц
-> пока выглядит по-старому. Подробнее – в разделе [Редизайн](#редизайн).
+> **🚧 Redesign in progress.** The metro stays – the mood changes.
+> Screens are moving to the new style one by one, so some pages
+> still look the old way. More in the [Redesign](#redesign) section.
 
 <br>
 
-## Быстрый старт
+## 🚀 Quick start
 
-Нужен только Docker.
+All you need is Docker.
 
 ```bash
 git clone https://github.com/er-Bilim/devio.git && cd devio
-cp backend/.env.example backend/.env    # вписать SECRET_KEY
+cp backend/.env.example backend/.env    # set SECRET_KEY
 docker compose up --build
 ```
 
-Через минуту всё на месте:
+A minute later everything is up:
 
 | | |
 |---|---|
-| **Фронтенд** | http://localhost:3000 |
+| **Frontend** | http://localhost:3000 |
 | **API + Swagger** | http://localhost:8000/docs |
-| **PostgreSQL** | localhost:5432 – база `devio`, тестовая `devio_test` создаётся сама |
+| **PostgreSQL** | localhost:5432 – database `devio`, the test database `devio_test` is created automatically |
 
-Миграции накатываются при старте. Порты привязаны к `127.0.0.1`.
+Migrations run on startup. Ports are bound to `127.0.0.1`.
 
 <br>
 
-## Режимы запуска
+## ▶️ Run modes
 
 ```bash
-docker compose up                         # дев – bind mounts, hot-reload
-docker compose -f docker-compose.yml up   # прод-репетиция – код запечён в образ
-./dev.sh                                  # база и бэк в докере, фронт на хосте
+docker compose up                         # dev – bind mounts, hot reload
+docker compose -f docker-compose.yml up   # production rehearsal – code baked into the image
+./dev.sh                                  # database and backend in Docker, frontend on the host
 ```
 
 <br>
 
-## Тесты
+## 🧪 Tests
 
 ```bash
 cd backend && pytest -v
 ```
 
-Интеграционные, против настоящего Postgres – auth-цикл целиком
-(регистрация → логин → ротация refresh → отзыв → логаут), идемпотентность
-завершения этапов, стрик на параметризованных сценариях дат.
+Integration tests against a real Postgres: the full auth cycle
+(register → login → refresh rotation → revoke → logout), idempotent
+stage completion, and streaks across parametrized date scenarios.
 
-Изоляция через savepoint-транзакции: каждый тест стартует с чистой базы.
-CI гоняет тесты, линт и сборку фронта на каждый PR – красное не мержится.
+Isolation via savepoint transactions: every test starts with a clean database.
+CI runs tests, lint and the frontend build on every PR – red doesn't get merged.
 
 <br>
 
-## Как устроен код
+## 🗂️ How the code is organized
 
 ```
 backend/app/
-├── routers/      HTTP-слой: принял → отдал, без SQL и логики
-├── services/     сценарии: транзакции, составные операции
-├── queries/      весь SQL проекта
-├── models/       таблицы по доменам
-├── schemas/      Pydantic-контракты
-└── tests/        фикстурная лестница client → registered → auth
+├── routers/      HTTP layer: take the request → return the response, no SQL or logic
+├── services/     use cases: transactions, multi-step operations
+├── queries/      all of the project's SQL
+├── models/       tables grouped by domain
+├── schemas/      Pydantic contracts
+└── tests/        fixture ladder client → registered → auth
 
 frontend/src/
-├── app/          роуты Next: страницы только собирают виджеты
-├── widgets/      блоки страниц
-├── features/     действия пользователя
-├── entities/     сущности: данные и их отображение
-└── shared/       api-клиент, ui-кит, сгенерированные типы
+├── app/          Next routes: pages only assemble widgets
+├── widgets/      page sections
+├── features/     user actions
+├── entities/     domain entities: data and how it's displayed
+└── shared/       API client, UI kit, generated types
 ```
 
-Типы фронта генерируются из OpenAPI-схемы бэка командой `npm run gen:api` –
-контракт один, руками не дублируется.
+Frontend types are generated from the backend's OpenAPI schema with `npm run gen:api` –
+one contract, never duplicated by hand.
 
 <br>
 
-## Решения, которыми я доволен
+## 💡 Decisions I'm happy with
 
-**Auth.** JWT в httpOnly-куках: короткий access и refresh с ротацией.
-Хеши refresh лежат в базе – украденный и использованный токен бесполезен.
-Пароли на argon2.
+**Auth.** JWT in httpOnly cookies: a short-lived access token and a rotating refresh token.
+Refresh tokens are stored as hashes – a stolen token that has already been used is worthless.
+Passwords are hashed with argon2.
 
-**Статика вместо запросов.** Публичные страницы – роадмапы, направления,
-описание – печатаются при сборке и раздаются готовыми. Бэк не просыпается,
-пока контент не изменится: инвалидация по тегам через защищённую ручку.
+**Static instead of requests.** Public pages – roadmaps, directions,
+the about page – are rendered at build time and served ready-made. The backend
+stays asleep until the content changes: tag-based invalidation through a protected endpoint.
 
-**Два транспорта.** Серверные запросы разведены по сортам данных: публичное
-идёт без кук и кешируется, личное – с куками и без кеша. Одна кука в общем
-предке делает динамическим всё дерево, поэтому авторизация инициализируется
-на клиенте.
+**Two transports.** Server-side requests are split by kind of data: public data
+goes without cookies and is cached, personal data goes with cookies and no cache.
+A single cookie read in a shared parent makes the whole tree dynamic, so auth
+is initialized on the client.
 
-**Стрик на SQL.** Дни подряд считаются одним запросом через оконные функции,
-а не циклом в питоне.
+**Streaks in SQL.** Consecutive days are counted in a single query with window functions,
+not in a Python loop.
 
-**Фильтры в адресе.** Фильтр жетонов живёт в URL и меняется через
-`history.replaceState` – ссылкой можно поделиться, а сервер при переключении
-не дёргается.
+**Filters in the URL.** The badge filter lives in the URL and changes through
+`history.replaceState` – you can share a link, and switching filters
+doesn't hit the server.
 
 <br>
 
-## Редизайн
+<a id="redesign"></a>
 
-Первая версия была неоновой. Но человеку, который только решился войти в IT,
-нужна спокойная дорога, а не вывеска ночного клуба. Поэтому визуальный язык
-переезжает на мягкий: та же карта метро, но тише и теплее.
+## 🎨 Redesign
 
-**Что остаётся.** Метро – главная метафора. Направление – линия, этап –
-станция, прогресс – закрашенный путь, текущий этап – «ты здесь». Поезд
-по-прежнему ждёт на старте.
+The first version was neon. But someone who has just decided to get into IT
+needs a calm road, not a nightclub sign. So the visual language is moving
+to something softer: the same metro map, just quieter and warmer.
 
-**Что меняется.**
+**What stays.** The metro is the core metaphor. A direction is a line, a stage is
+a station, progress is the filled-in track, the current stage is "you are here".
+The train is still waiting at the first station.
 
-| | было | стало |
+**What changes.**
+
+| | before | now |
 |---|---|---|
-| настроение | неон, свечения, резкие тени | мягкий тёмно-красный, без свечений |
-| тема | светлая и тёмная | только тёмная |
-| аватар | загружаемая картинка | пиксельный зверёк по нику – у каждого свой и навсегда |
-| редкость жетонов | размер карточки | материал: у легенды переливающаяся рамка, у мифа – ночное небо |
-| шрифты | – | Unbounded, Onest, Nunito, JetBrains Mono, без курсива |
+| mood | neon, glows, hard shadows | soft dark red, no glows |
+| theme | light and dark | dark only |
+| avatar | uploaded image | a pixel animal picked from your username – yours, for good |
+| badge rarity | card size | material: a shimmering frame for legendary, a night sky for mythic |
+| fonts | – | Unbounded, Onest, Nunito, JetBrains Mono, no italics |
 
-**Палитра.**
+**Palette.**
 
-| токен | цвет | где |
+| token | color | used for |
 |---|---|---|
-| фон | `#141011` | тёплый почти-чёрный с винным оттенком |
-| коралл | `#E08A7E` | основной акцент, линия Frontend |
-| сумерки | `#98A7C6` | линия Backend |
-| песок | `#E2B886` | стрик и награды |
-| шалфей | `#9DBBA3` | «пройдено» |
+| background | `#141011` | warm near-black with a hint of wine |
+| coral | `#E08A7E` | main accent, the Frontend line |
+| dusk | `#98A7C6` | the Backend line |
+| sand | `#E2B886` | streaks and rewards |
+| sage | `#9DBBA3` | "completed" |
 
-Экраны переводятся по одному: главная, направления, «Как это работает»,
-жетоны, профиль, меню пользователя, вход и регистрация.
-
-<br>
-
-## Автоматизация
-
-CodeRabbit – описание PR и авторевью. Qodo – второе мнение.
-pr-size-labeler – размер изменений. Ruff локально и в CI.
+Screens are moving over one at a time: home, directions, how it works,
+badges, profile, user menu, sign in and sign up.
 
 <br>
 
-## Статус
+## 🤖 Automation
 
-**Готово** – auth, роадмапы, прогресс, стрик, статистика, профили,
-жетоны с пятью уровнями редкости и фильтрами, тесты, CI, Docker одной
-командой, кеширование публичных страниц.
+CodeRabbit – PR descriptions and automated review. Qodo – a second opinion.
+pr-size-labeler – change size. Ruff locally and in CI.
 
-**В работе** – редизайн в мягком стиле метро, наполнение контентом.
+<br>
 
-**Впереди** – деплой, мультиязычность.
+## 📍 Status
+
+**Done** ✅ – auth, roadmaps, progress, streaks, statistics, profiles,
+badges with five rarity tiers and filters, tests, CI, one-command Docker,
+caching for public pages.
+
+**In progress** 🔧 – the soft metro redesign, content.
+
+**Next** 🗺️ – deployment, i18n.
 
 <br>
 
@@ -180,6 +182,6 @@ pr-size-labeler – размер изменений. Ruff локально и в
 
 <div align="center">
 
-*построено ночью, работает круглосуточно*
+*built at night, running around the clock* 🌙
 
 </div>
